@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, viewport-fit=cover">
+<title>Calendário de Folgas · Óticas Maior</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Manrope:wght@400;600;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>
+  :root{
+    --maior-red:#E30613;
+    --maior-red-dark:#A50510;
+    --maior-red-deep:#6E040C;
+    --cream:#FFF6F0;
+    --card:#FFFFFF;
+    --ink:#2A1315;
+    --ink-soft:#7A5A5C;
+    --line:#F0DAD8;
+    --gold:#E7B94B;
+    --gold-soft:#F8E8BE;
+    --ok:#2E8B57;
+    --shadow: 0 8px 24px rgba(110,4,12,0.08);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:'Manrope',sans-serif;
+    background:var(--cream);
+    color:var(--ink);
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+  }
+  .display{font-family:'Anton',sans-serif; letter-spacing:0.02em;}
+  .mono{font-family:'Space Mono',monospace;}
+
+  /* ---------- Header ---------- */
+  header{
+    background:linear-gradient(160deg, var(--maior-red) 0%, var(--maior-red-dark) 70%, var(--maior-red-deep) 100%);
+    color:#fff;
+    padding:18px 20px 22px;
+    position:sticky;
+    top:0;
+    z-index:30;
+    box-shadow:0 4px 18px rgba(110,4,12,0.25);
+  }
+  .brand-row{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    max-width:1180px;
+    margin:0 auto;
+  }
+  .brand{
+    display:flex;
+    align-items:center;
+    gap:10px;
+  }
+  .crown-icon{width:26px;height:18px;color:var(--gold);flex-shrink:0;}
+  .brand-text{line-height:1;}
+  .brand-eyebrow{
+    font-size:10px;
+    letter-spacing:0.25em;
+    color:rgba(255,255,255,0.85);
+    font-weight:800;
+    display:block;
+  }
+  .brand-name{
+    font-size:22px;
+    line-height:1;
+    display:block;
+    margin-top:2px;
+  }
+  .app-tag{
+    font-size:12px;
+    color:rgba(255,255,255,0.85);
+    margin-top:2px;
+    font-weight:600;
+  }
+  .sync-pill{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    background:rgba(255,255,255,0.14);
+    border:1px solid rgba(255,255,255,0.25);
+    border-radius:999px;
+    padding:6px 12px;
+    font-size:12px;
+    font-weight:600;
+    white-space:nowrap;
+    cursor:pointer;
+    user-select:none;
+  }
+  .sync-dot{
+    width:8px;height:8px;border-radius:50%;
+    background:#5FE07A;
+    box-shadow:0 0 0 0 rgba(95,224,122,0.6);
+    animation:pulse 2.2s infinite;
+  }
+  @keyframes pulse{
+    0%{box-shadow:0 0 0 0 rgba(95,224,122,0.55);}
+    70%{box-shadow:0 0 0 7px rgba(95,224,122,0);}
+    100%{box-shadow:0 0 0 0 rgba(95,224,122,0);}
+  }
+
+  .nav-row{
+    max-width:1180px;
+    margin:16px auto 0;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+  }
+  .month-controls{display:flex;align-items:center;gap:10px;}
+  .nav-btn{
+    background:rgba(255,255,255,0.15);
+    border:1px solid rgba(255,255,255,0.3);
+    color:#fff;
+    width:34px;height:34px;
+    border-radius:10px;
+    font-size:16px;
+    cursor:pointer;
+    display:flex;align-items:center;justify-content:center;
+    transition:background .15s;
+  }
+  .nav-btn:hover{background:rgba(255,255,255,0.28);}
+  .month-title{
+    font-size:19px;
+    min-width:190px;
+    text-align:center;
+  }
+  .today-btn{
+    background:var(--gold);
+    color:var(--maior-red-deep);
+    border:none;
+    border-radius:10px;
+    padding:8px 14px;
+    font-weight:800;
+    font-size:12px;
+    cursor:pointer;
+    letter-spacing:0.03em;
+  }
+  .add-emp-btn{
+    background:#fff;
+    color:var(--maior-red-dark);
+    border:none;
+    border-radius:10px;
+    padding:9px 16px;
+    font-weight:800;
+    font-size:12.5px;
+    cursor:pointer;
+    display:flex;align-items:center;gap:6px;
+  }
+
+  /* ---------- Layout ---------- */
+  .app-layout{
+    max-width:1180px;
+    margin:22px auto 60px;
+    padding:0 20px;
+    display:flex;
+    gap:22px;
+    align-items:flex-start;
+  }
+  .cal-panel{flex:1; min-width:0;}
+  .side-panel{
+    width:260px;
+    flex-shrink:0;
+    background:var(--card);
+    border-radius:16px;
+    box-shadow:var(--shadow);
+    padding:18px;
+    position:sticky;
+    top:150px;
+  }
+
+  /* ---------- Calendar ---------- */
+  .weekdays{
+    display:grid;
+    grid-template-columns:repeat(7,1fr);
+    gap:6px;
+    margin-bottom:6px;
+  }
+  .weekdays span{
+    text-align:center;
+    font-size:11px;
+    font-weight:800;
+    letter-spacing:0.08em;
+    color:var(--ink-soft);
+    padding:4px 0;
+  }
+  .grid{
+    display:grid;
+    grid-template-columns:repeat(7,1fr);
+    gap:6px;
+  }
+  .day-cell{
+    background:var(--card);
+    border-radius:12px;
+    border:1px solid var(--line);
+    min-height:96px;
+    padding:8px;
+    cursor:pointer;
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+    transition:box-shadow .15s, border-color .15s, transform .1s;
+    position:relative;
+  }
+  .day-cell:hover{box-shadow:var(--shadow); border-color:var(--maior-red); transform:translateY(-1px);}
+  .day-cell.empty{background:transparent; border:none; cursor:default; box-shadow:none;}
+  .day-cell.empty:hover{transform:none; box-shadow:none;}
+  .day-num-row{display:flex;align-items:center;justify-content:space-between;}
+  .day-num{
+    font-family:'Space Mono',monospace;
+    font-weight:700;
+    font-size:13px;
+    color:var(--ink);
+  }
+  .day-cell.today{border:1.5px solid var(--gold); background:var(--gold-soft);}
+  .today-crown{width:16px;height:11px;color:var(--maior-red);}
+  .chips{
+    display:flex;
+    flex-wrap:wrap;
+    gap:4px;
+    align-content:flex-start;
+  }
+  .chip{
+    width:22px;height:22px;
+    border-radius:50%;
+    color:#fff;
+    font-size:9.5px;
+    font-weight:800;
+    display:flex;align-items:center;justify-content:center;
+    border:1.5px solid #fff;
+    box-shadow:0 0 0 1px rgba(0,0,0,0.06);
+    flex-shrink:0;
+  }
+  .chip-more{
+    background:var(--ink);
+    opacity:0.75;
+  }
+  .day-count{
+    font-size:10px;
+    color:var(--ink-soft);
+    font-weight:700;
+  }
+
+  /* ---------- Side panel ---------- */
+  .side-title{
+    font-size:13px;
+    font-weight:800;
+    letter-spacing:0.04em;
+    color:var(--ink-soft);
+    text-transform:uppercase;
+    margin-bottom:12px;
+  }
+  .emp-row{
+    display:flex;
+    align-items:center;
+    gap:9px;
+    padding:7px 6px;
+    border-radius:8px;
+  }
+  .emp-row:hover{background:var(--cream);}
+  .emp-dot{width:20px;height:20px;border-radius:50%;color:#fff;font-size:9px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+  .emp-name{flex:1; font-size:13.5px; font-weight:600;}
+  .emp-count{font-size:11px; color:var(--ink-soft); font-family:'Space Mono',monospace;}
+  .emp-del{
+    background:none;border:none;color:var(--ink-soft);
+    cursor:pointer; font-size:15px; padding:2px 4px; line-height:1;
+    border-radius:6px;
+  }
+  .emp-del:hover{color:var(--maior-red); background:var(--cream);}
+  .add-emp-form{
+    margin-top:10px;
+    display:flex;
+    gap:6px;
+  }
+  .add-emp-form input{
+    flex:1;
+    padding:9px 10px;
+    border-radius:8px;
+    border:1px solid var(--line);
+    font-family:'Manrope',sans-serif;
+    font-size:13px;
+    outline:none;
+  }
+  .add-emp-form input:focus{border-color:var(--maior-red);}
+  .add-emp-form button{
+    background:var(--maior-red);
+    color:#fff;
+    border:none;
+    border-radius:8px;
+    padding:0 14px;
+    font-weight:800;
+    cursor:pointer;
+    font-size:14px;
+  }
+  .empty-hint{font-size:12.5px; color:var(--ink-soft); line-height:1.5; padding:6px;}
+
+  /* ---------- Modal ---------- */
+  .overlay{
+    position:fixed; inset:0;
+    background:rgba(42,19,21,0.45);
+    display:none;
+    align-items:center; justify-content:center;
+    z-index:100;
+    padding:16px;
+  }
+  .overlay.open{display:flex;}
+  .modal{
+    background:var(--card);
+    border-radius:18px;
+    width:100%;
+    max-width:420px;
+    max-height:86vh;
+    overflow-y:auto;
+    box-shadow:0 20px 50px rgba(42,19,21,0.3);
+  }
+  .modal-header{
+    background:linear-gradient(135deg, var(--maior-red), var(--maior-red-dark));
+    color:#fff;
+    padding:18px 20px;
+    border-radius:18px 18px 0 0;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+  }
+  .modal-date{font-size:17px;}
+  .modal-close{
+    background:rgba(255,255,255,0.18);
+    border:none;color:#fff;
+    width:28px;height:28px;border-radius:50%;
+    cursor:pointer; font-size:15px;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .modal-body{padding:16px 20px 20px;}
+  .modal-sub{font-size:12.5px; color:var(--ink-soft); margin:0 0 12px; font-weight:600;}
+  .toggle-row{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    padding:10px 8px;
+    border-radius:10px;
+    cursor:pointer;
+    border:1px solid transparent;
+  }
+  .toggle-row:hover{background:var(--cream);}
+  .toggle-row.active{background:var(--gold-soft); border-color:var(--gold);}
+  .toggle-dot{width:26px;height:26px;border-radius:50%;color:#fff;font-size:10.5px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+  .toggle-label{flex:1; font-size:14px; font-weight:700;}
+  .toggle-check{
+    width:20px;height:20px;border-radius:6px;
+    border:2px solid var(--line);
+    display:flex;align-items:center;justify-content:center;
+    color:#fff; font-size:12px; font-weight:900;
+    flex-shrink:0;
+  }
+  .toggle-row.active .toggle-check{background:var(--maior-red); border-color:var(--maior-red);}
+  .no-emp{font-size:13px; color:var(--ink-soft); text-align:center; padding:20px 10px;}
+
+  /* ---------- Responsive ---------- */
+  @media (max-width:900px){
+    .app-layout{flex-direction:column;}
+    .side-panel{width:100%; position:static; top:auto;}
+  }
+  @media (max-width:640px){
+    .brand-name{font-size:18px;}
+    .app-tag{display:none;}
+    .month-title{font-size:16px; min-width:150px;}
+    .day-cell{min-height:74px; padding:6px; gap:4px; border-radius:10px;}
+    .day-num{font-size:11.5px;}
+    .chip{width:18px;height:18px;font-size:8px;}
+    .day-count{display:none;}
+    .grid, .weekdays{gap:4px;}
+    .sync-pill span.sync-text{display:none;}
+    .app-layout{padding:0 12px; margin:16px auto 40px;}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand-row">
+    <div class="brand">
+      <svg class="crown-icon" viewBox="0 0 100 60" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M5 50 L15 12 L34 34 L50 8 L66 34 L85 12 L95 50 Z" fill="currentColor"/>
+        <rect x="5" y="50" width="90" height="9" rx="3" fill="currentColor"/>
+      </svg>
+      <div class="brand-text">
+        <span class="brand-eyebrow">ÓTICAS</span>
+        <span class="brand-name display">MAIOR</span>
+        <span class="app-tag">Calendário de folgas</span>
+      </div>
+    </div>
+    <div class="sync-pill" id="syncPill" title="Clique para sincronizar agora">
+      <span class="sync-dot"></span>
+      <span class="sync-text mono" id="syncText">conectando…</span>
+    </div>
+  </div>
+
+  <div class="nav-row">
+    <div class="month-controls">
+      <button class="nav-btn" id="prevBtn" aria-label="Mês anterior">‹</button>
+      <span class="month-title display" id="monthTitle">—</span>
+      <button class="nav-btn" id="nextBtn" aria-label="Próximo mês">›</button>
+    </div>
+    <div style="display:flex; gap:8px;">
+      <button class="today-btn" id="todayBtn">HOJE</button>
+    </div>
+  </div>
+</header>
+
+<div class="app-layout">
+  <div class="cal-panel">
+    <div class="weekdays">
+      <span>Dom</span><span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span>
+    </div>
+    <div class="grid" id="grid"></div>
+  </div>
+
+  <div class="side-panel">
+    <div class="side-title">Equipe</div>
+    <div id="empList"></div>
+    <div class="add-emp-form">
+      <input type="text" id="newEmpInput" placeholder="Nome do funcionário" maxlength="40">
+      <button id="addEmpBtn">+</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-date display" id="modalDate">—</span>
+      <button class="modal-close" id="modalClose">✕</button>
+    </div>
+    <div class="modal-body">
+      <p class="modal-sub" id="modalSub">Toque em um nome para marcar ou remover a folga desse dia.</p>
+      <div id="modalList"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  /* ======================================================
+     CONFIGURAÇÃO DO FIREBASE
+     Substitua os valores abaixo pelos que o Firebase te deu
+     ao registrar o "app da Web" (passo 4 do guia).
+     ====================================================== */
+  var firebaseConfig = {
+    apiKey: "AIzaSyBZJbNlJ3Fbx0mXnE46PXmhF1UoRloq13A",
+    authDomain: "calendario-689d0.firebaseapp.com",
+    projectId: "calendario-689d0",
+    storageBucket: "calendario-689d0.firebasestorage.app",
+    messagingSenderId: "971684138564",
+    appId: "1:971684138564:web:0c940742c94ccdbe9af611"
+  };
+  firebase.initializeApp(firebaseConfig);
+  var db = firebase.firestore();
+</script>
+
+<script>
+(function(){
+  var PALETTE = ['#2F8F87','#34467C','#C68A2E','#7A3F72','#3C6E4A','#E2733B','#5B6B79','#C24B6B'];
+  var WEEKDAY_NAMES = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+  var MONTH_NAMES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+
+  var state = {
+    employees: [],
+    monthData: {},
+    current: new Date(),
+    selectedDay: null,
+    connected: false
+  };
+
+  var unsubEmployees = null;
+  var unsubMonth = null;
+
+  function pad(n){ return n < 10 ? '0'+n : ''+n; }
+  function ymKey(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1); }
+  function initials(name){
+    var parts = name.trim().split(/\s+/);
+    if(parts.length === 1) return parts[0].slice(0,2).toUpperCase();
+    return (parts[0][0]+parts[parts.length-1][0]).toUpperCase();
+  }
+  function uid(){ return 'e'+Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
+
+  function setSyncState(text, ok){
+    document.getElementById('syncText').textContent = text;
+    var dot = document.querySelector('.sync-dot');
+    dot.style.background = ok ? '#5FE07A' : '#F0B93B';
+  }
+
+  /* Documento único 'config/employees' guarda a lista inteira de funcionários. */
+  function watchEmployees(){
+    if(unsubEmployees) unsubEmployees();
+    unsubEmployees = db.collection('config').doc('employees')
+      .onSnapshot(function(doc){
+        state.employees = (doc.exists && doc.data().list) ? doc.data().list : [];
+        renderEmployeeList();
+        renderGrid();
+        setSyncState('em tempo real', true);
+      }, function(err){
+        console.error(err);
+        setSyncState('erro de conexão', false);
+      });
+  }
+
+  /* Um documento por mês em 'months/{AAAA-MM}', campo days = { "01": [ids...] } */
+  function watchMonth(){
+    if(unsubMonth) unsubMonth();
+    var key = ymKey(state.current);
+    unsubMonth = db.collection('months').doc(key)
+      .onSnapshot(function(doc){
+        state.monthData = (doc.exists && doc.data().days) ? doc.data().days : {};
+        renderGrid();
+        renderEmployeeList();
+        setSyncState('em tempo real', true);
+      }, function(err){
+        console.error(err);
+        setSyncState('erro de conexão', false);
+      });
+  }
+
+  async function saveEmployees(){
+    await db.collection('config').doc('employees').set({ list: state.employees });
+  }
+  async function saveMonth(){
+    var key = ymKey(state.current);
+    await db.collection('months').doc(key).set({ days: state.monthData });
+  }
+
+  function empById(id){
+    for(var i=0;i<state.employees.length;i++){ if(state.employees[i].id === id) return state.employees[i]; }
+    return null;
+  }
+
+  function isToday(y,m,day){
+    var t = new Date();
+    return t.getFullYear()===y && t.getMonth()===m && t.getDate()===day;
+  }
+
+  function renderHeader(){
+    document.getElementById('monthTitle').textContent = MONTH_NAMES[state.current.getMonth()] + ' ' + state.current.getFullYear();
+  }
+
+  function renderGrid(){
+    var grid = document.getElementById('grid');
+    grid.innerHTML = '';
+    var y = state.current.getFullYear();
+    var m = state.current.getMonth();
+    var firstDow = new Date(y,m,1).getDay();
+    var daysInMonth = new Date(y,m+1,0).getDate();
+
+    for(var i=0;i<firstDow;i++){
+      var empty = document.createElement('div');
+      empty.className = 'day-cell empty';
+      grid.appendChild(empty);
+    }
+
+    for(var day=1; day<=daysInMonth; day++){
+      var dKey = pad(day);
+      var offIds = state.monthData[dKey] || [];
+      var cell = document.createElement('div');
+      cell.className = 'day-cell' + (isToday(y,m,day) ? ' today' : '');
+      cell.setAttribute('data-day', dKey);
+
+      var row = document.createElement('div');
+      row.className = 'day-num-row';
+      var num = document.createElement('span');
+      num.className = 'day-num';
+      num.textContent = day;
+      row.appendChild(num);
+      if(isToday(y,m,day)){
+        var crown = document.createElementNS('http://www.w3.org/2000/svg','svg');
+        crown.setAttribute('viewBox','0 0 100 60');
+        crown.setAttribute('class','today-crown');
+        crown.innerHTML = '<path d="M5 50 L15 12 L34 34 L50 8 L66 34 L85 12 L95 50 Z" fill="currentColor"/><rect x="5" y="50" width="90" height="9" rx="3" fill="currentColor"/>';
+        row.appendChild(crown);
+      }
+      cell.appendChild(row);
+
+      var chips = document.createElement('div');
+      chips.className = 'chips';
+      var validOff = offIds.map(empById).filter(Boolean);
+      var maxShow = 4;
+      validOff.slice(0,maxShow).forEach(function(emp){
+        var c = document.createElement('div');
+        c.className = 'chip';
+        c.style.background = emp.color;
+        c.title = emp.name;
+        c.textContent = initials(emp.name);
+        chips.appendChild(c);
+      });
+      if(validOff.length > maxShow){
+        var more = document.createElement('div');
+        more.className = 'chip chip-more';
+        more.textContent = '+'+(validOff.length - maxShow);
+        chips.appendChild(more);
+      }
+      cell.appendChild(chips);
+
+      if(validOff.length > 0){
+        var count = document.createElement('span');
+        count.className = 'day-count';
+        count.textContent = validOff.length + (validOff.length === 1 ? ' de folga' : ' de folga');
+        cell.appendChild(count);
+      }
+
+      cell.addEventListener('click', function(){
+        openModal(this.getAttribute('data-day'));
+      });
+
+      grid.appendChild(cell);
+    }
+  }
+
+  function renderEmployeeList(){
+    var list = document.getElementById('empList');
+    list.innerHTML = '';
+    if(state.employees.length === 0){
+      var hint = document.createElement('div');
+      hint.className = 'empty-hint';
+      hint.textContent = 'Nenhum funcionário cadastrado ainda. Adicione o time abaixo para começar a marcar folgas.';
+      list.appendChild(hint);
+      return;
+    }
+    state.employees.forEach(function(emp){
+      var count = 0;
+      Object.keys(state.monthData).forEach(function(k){
+        if(state.monthData[k].indexOf(emp.id) !== -1) count++;
+      });
+      var row = document.createElement('div');
+      row.className = 'emp-row';
+
+      var dot = document.createElement('div');
+      dot.className = 'emp-dot';
+      dot.style.background = emp.color;
+      dot.textContent = initials(emp.name);
+
+      var name = document.createElement('div');
+      name.className = 'emp-name';
+      name.textContent = emp.name;
+
+      var cnt = document.createElement('div');
+      cnt.className = 'emp-count';
+      cnt.textContent = count + 'x';
+
+      var del = document.createElement('button');
+      del.className = 'emp-del';
+      del.textContent = '✕';
+      del.title = 'Remover funcionário';
+      del.addEventListener('click', function(ev){
+        ev.stopPropagation();
+        removeEmployee(emp.id);
+      });
+
+      row.appendChild(dot);
+      row.appendChild(name);
+      row.appendChild(cnt);
+      row.appendChild(del);
+      list.appendChild(row);
+    });
+  }
+
+  async function addEmployee(name){
+    name = name.trim();
+    if(!name) return;
+    var color = PALETTE[state.employees.length % PALETTE.length];
+    state.employees.push({ id: uid(), name: name, color: color });
+    await saveEmployees();
+    renderEmployeeList();
+    renderGrid();
+  }
+
+  async function removeEmployee(id){
+    state.employees = state.employees.filter(function(e){ return e.id !== id; });
+    await saveEmployees();
+    renderEmployeeList();
+    renderGrid();
+  }
+
+  function openModal(dayKey){
+    state.selectedDay = dayKey;
+    var y = state.current.getFullYear();
+    var m = state.current.getMonth();
+    var d = parseInt(dayKey,10);
+    document.getElementById('modalDate').textContent = d + ' de ' + MONTH_NAMES[m] + ', ' + WEEKDAY_NAMES[new Date(y,m,d).getDay()];
+    renderModalList();
+    document.getElementById('overlay').classList.add('open');
+  }
+  function closeModal(){
+    document.getElementById('overlay').classList.remove('open');
+    state.selectedDay = null;
+  }
+
+  function renderModalList(){
+    var list = document.getElementById('modalList');
+    list.innerHTML = '';
+    if(state.employees.length === 0){
+      var none = document.createElement('div');
+      none.className = 'no-emp';
+      none.textContent = 'Cadastre funcionários no painel lateral antes de marcar folgas.';
+      list.appendChild(none);
+      return;
+    }
+    var offIds = state.monthData[state.selectedDay] || [];
+    state.employees.forEach(function(emp){
+      var active = offIds.indexOf(emp.id) !== -1;
+      var row = document.createElement('div');
+      row.className = 'toggle-row' + (active ? ' active' : '');
+
+      var dot = document.createElement('div');
+      dot.className = 'toggle-dot';
+      dot.style.background = emp.color;
+      dot.textContent = initials(emp.name);
+
+      var label = document.createElement('div');
+      label.className = 'toggle-label';
+      label.textContent = emp.name;
+
+      var check = document.createElement('div');
+      check.className = 'toggle-check';
+      check.textContent = active ? '✓' : '';
+
+      row.appendChild(dot);
+      row.appendChild(label);
+      row.appendChild(check);
+
+      row.addEventListener('click', function(){
+        toggleFolga(emp.id);
+      });
+
+      list.appendChild(row);
+    });
+  }
+
+  async function toggleFolga(empId){
+    var dKey = state.selectedDay;
+    var list = state.monthData[dKey] || [];
+    var idx = list.indexOf(empId);
+    if(idx === -1){ list.push(empId); } else { list.splice(idx,1); }
+    if(list.length === 0){ delete state.monthData[dKey]; } else { state.monthData[dKey] = list; }
+    await saveMonth();
+    renderModalList();
+    renderGrid();
+    renderEmployeeList();
+  }
+
+  function changeMonth(newDate){
+    state.current = newDate;
+    renderHeader();
+    setSyncState('conectando…', false);
+    watchMonth();
+  }
+
+  document.getElementById('prevBtn').addEventListener('click', function(){
+    changeMonth(new Date(state.current.getFullYear(), state.current.getMonth()-1, 1));
+  });
+  document.getElementById('nextBtn').addEventListener('click', function(){
+    changeMonth(new Date(state.current.getFullYear(), state.current.getMonth()+1, 1));
+  });
+  document.getElementById('todayBtn').addEventListener('click', function(){
+    changeMonth(new Date());
+  });
+  document.getElementById('modalClose').addEventListener('click', closeModal);
+  document.getElementById('overlay').addEventListener('click', function(e){
+    if(e.target === this) closeModal();
+  });
+  document.getElementById('addEmpBtn').addEventListener('click', function(){
+    var input = document.getElementById('newEmpInput');
+    addEmployee(input.value);
+    input.value = '';
+  });
+  document.getElementById('newEmpInput').addEventListener('keydown', function(e){
+    if(e.key === 'Enter'){
+      addEmployee(this.value);
+      this.value = '';
+    }
+  });
+  document.getElementById('syncPill').addEventListener('click', function(){
+    setSyncState('conectando…', false);
+    watchEmployees();
+    watchMonth();
+  });
+
+  renderHeader();
+  watchEmployees();
+  watchMonth();
+})();
+</script>
+
+</body>
+</html>
